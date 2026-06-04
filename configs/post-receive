@@ -1,0 +1,28 @@
+#!/bin/bash
+# Пример Git hook (post-receive). Скопируйте в bare-репозиторий на ПК:
+#   cp post-receive.example /path/to/repo.git/hooks/post-receive
+#   chmod +x /path/to/repo.git/hooks/post-receive
+#
+# Замените переменные ниже на свои значения.
+
+WORK_TREE="${WORK_TREE:-$HOME/dns-filter-working}"
+AGENT1="${AGENT1:-orangepi@192.168.0.106}"
+AGENT2="${AGENT2:-orangepi@192.168.0.108}"
+REMOTE_DIR="${REMOTE_DIR:-/home/orangepi/dns-filter}"
+
+echo ">>> Syncing working copy to agents..."
+rsync -avz --delete "${WORK_TREE}/" "${AGENT1}:${REMOTE_DIR}/"
+rsync -avz --delete "${WORK_TREE}/" "${AGENT2}:${REMOTE_DIR}/"
+
+echo ">>> Building Docker image on agents..."
+ssh "${AGENT1}" "cd ${REMOTE_DIR} && docker build -t dns-filter:latest . && docker save dns-filter:latest | sudo k3s ctr images import -" &
+PID1=$!
+
+ssh "${AGENT2}" "cd ${REMOTE_DIR} && docker build -t dns-filter:latest . && docker save dns-filter:latest | sudo k3s ctr images import -" &
+PID2=$!
+
+wait $PID1 $PID2
+
+echo ">>> Restarting pods..."
+sudo k3s kubectl rollout restart deployment dns-filter
+echo ">>> Deploy complete!"

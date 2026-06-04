@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: dns-filter-nfs-pv
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  nfs:
+    server: 192.168.0.111   
+    path: /srv/nfs/dns-filter
+  claimRef:
+    namespace: default
+    name: dns-filter-blocklist-pvc
